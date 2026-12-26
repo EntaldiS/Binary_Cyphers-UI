@@ -1,9 +1,8 @@
-#include "mainwindow.h"
+#include "ui/mainwindow.h"
 
+#include <QApplication>
 #include <QLocale>
 #include <QTranslator>
-#include <QApplication>
-#include <QMainWindow>
 
 int main(int argc, char *argv[])
 {
@@ -12,7 +11,7 @@ int main(int argc, char *argv[])
 
     const QStringList uiLanguages = QLocale::system().uiLanguages();
     for (const QString &locale : uiLanguages) {
-        const QString baseName = "Cypher_" + QLocale(locale).name();
+        const QString baseName = "Ciphers_" + QLocale(locale).name();
         if (translator.load(":/i18n/" + baseName)) {
             a.installTranslator(&translator);
             break;
@@ -20,5 +19,5 @@ int main(int argc, char *argv[])
     }
     MainWindow w;
     w.show();
-    return QApplication::exec();    
+    return QApplication::exec();
 }

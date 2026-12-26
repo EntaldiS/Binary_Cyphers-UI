@@ -1,21 +1,45 @@
-// controller.cpp
-#include "controller.h"
+#include "../controller/controller.h"
+#include "../cipher_algorithms/ICipher.h"
+#include "../cipher_algorithms/rc4.h"
+#include "../cipher_algorithms/xor.h"
+#include "../cipher_algorithms/xtea.h"
 
 controller::controller(QObject *parent)
     : QObject(parent)
 {
+    setAlgorithm(CipherType::XOR);
 }
 
-QString controller::generateKey()
+void controller::setAlgorithm(CipherType algorithmName)
 {
-    std::string rawKey = m_cyphers.keyGen();
+    switch (algorithmName) {
+    case CipherType::XOR:
+        cipher = std::make_unique<xor_h>();
+        break;
+    case CipherType::RC4:
+        cipher = std::make_unique<rc4>();
+        break;
+    case CipherType::XTEA:
+        cipher = std::make_unique<xtea>();
+        break;
+    }
+}
+
+QString controller::generateKey(CipherType algorithmName)
+{
+    setAlgorithm(algorithmName);
+    if (!cipher) {
+        return QString();
+    }
+
+    std::string rawKey = cipher->generateKey();
     return QString::fromStdString(rawKey);
 }
 
 void controller::processFile(const QString &inputPath,
                              const QString &outputPath,
                              const QString &key,
-                             CipherType cipher,
+                             CipherType algorithmName,
                              bool isEncrypt)
 {
     if (inputPath.isEmpty() || outputPath.isEmpty()) {
@@ -31,13 +55,13 @@ void controller::processFile(const QString &inputPath,
     }
 
     std::string stdKey = key.toStdString();
-    if (cipher == CipherType::XTEA && stdKey.size() != 16) {
+    if (algorithmName == CipherType::XTEA && stdKey.size() != 16) {
         emit errorOccurred(tr("Для алгоритма XTEA ключ должен состоять ровно из 16 символов!"));
         emit processingFinished(false);
         return;
     }
 
-    emit statusUpdated("Чтение файла...");
+    emit statusUpdated(tr("Чтение файла..."));
     std::string stdInPath = inputPath.toLocal8Bit().toStdString();
     if (!m_fileProcessing.readFile(stdInPath)) {
         emit errorOccurred(tr("Не удалось открыть входной файл: ") + inputPath);
@@ -46,23 +70,21 @@ void controller::processFile(const QString &inputPath,
     }
 
     emit statusUpdated(isEncrypt ? tr("Шифрование данных...") : tr("Дешифрование данных..."));
+
+    setAlgorithm(algorithmName);
+    if (!cipher) {
+        emit errorOccurred(tr("Неизвестный алгоритм шифрования."));
+        emit processingFinished(false);
+        return;
+    }
+
     std::vector<std::byte> &buffer = m_fileProcessing.sendBuffer();
     bool cryptoOk = false;
 
-    switch (cipher) {
-    case CipherType::XOR:
-        cryptoOk = m_cyphers.xorEncryptDecrypt(buffer, stdKey);
-        break;
-    case CipherType::RC4:
-        cryptoOk = m_cyphers.rc4EncryptDecrypt(buffer, stdKey);
-        break;
-    case CipherType::XTEA:
-        if (isEncrypt) {
-            cryptoOk = m_cyphers.xteaEncrypt(buffer, stdKey);
-        } else {
-            cryptoOk = m_cyphers.xteaDecrypt(buffer, stdKey);
-        }
-        break;
+    if (isEncrypt) {
+        cryptoOk = cipher->encrypt(buffer, stdKey);
+    } else {
+        cryptoOk = cipher->decrypt(buffer, stdKey);
     }
 
     if (!cryptoOk) {

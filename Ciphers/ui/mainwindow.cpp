@@ -2,7 +2,6 @@
 #include "ui_mainwindow.h"
 #include <QFileDialog>
 #include <QMessageBox>
-#include <QFileDialog>
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -22,8 +21,10 @@ MainWindow::MainWindow(QWidget *parent)
         QMessageBox::warning(this, tr("Ошибка"), err);
     });
 
+
     connect(ui->genKeyButton, &QPushButton::clicked, this, [this]() {
-        ui->keyLineEdit->setText(m_controller.generateKey());
+        auto cipher = ui->cipherComboBox->currentData().value<controller::CipherType>();
+        ui->keyLineEdit->setText(m_controller.generateKey(cipher));
     });
 
     connect(ui->encryptButton, &QPushButton::clicked, this, [this]() {
@@ -32,7 +33,7 @@ MainWindow::MainWindow(QWidget *parent)
                                  ui->outputLineEdit->text(),
                                  ui->keyLineEdit->text(),
                                  cipher,
-                                 true); // isEncrypt = true
+                                 true);
     });
 
     connect(ui->decryptButton, &QPushButton::clicked, this, [this]() {
@@ -41,7 +42,7 @@ MainWindow::MainWindow(QWidget *parent)
                                  ui->outputLineEdit->text(),
                                  ui->keyLineEdit->text(),
                                  cipher,
-                                 false); // isEncrypt = false
+                                 false);
     });
 }
 
@@ -52,8 +53,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::on_filePickButton_clicked()
 {
-    QString inputFilePath = QFileDialog::getOpenFileName();
-
+    QString inputFilePath = QFileDialog::getOpenFileName(this, tr("Выберите входной файл"));
     if (!inputFilePath.isEmpty()) {
         ui->inputLineEdit->setText(inputFilePath);
     }
@@ -61,8 +61,7 @@ void MainWindow::on_filePickButton_clicked()
 
 void MainWindow::on_fileSaveButton_clicked()
 {
-    QString outputFilePath = QFileDialog::getSaveFileName();
-
+    QString outputFilePath = QFileDialog::getSaveFileName(this, tr("Сохранить файл как"));
     if (!outputFilePath.isEmpty()) {
         ui->outputLineEdit->setText(outputFilePath);
     }
